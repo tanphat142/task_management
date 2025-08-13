@@ -1,0 +1,89 @@
+import { Request, Response } from "express";
+import { User } from "../../models/user.model";
+import md5 from "md5";
+import { generateRandomString } from "../../helpers/generate.helper";
+
+export const register = async (req: Request, res: Response) => {
+  const user = req.body;
+
+  const existUser = await User.findOne({
+    email: user.email,
+    deleted: false
+  });
+
+  if(existUser) {
+    res.json({
+      code: "error",
+      message: "Email đã tồn tại trong hệ thống!"
+    });
+    return;
+  }
+
+  const dataUser = {
+    fullName: user.fullName,
+    email: user.email,
+    password: md5(user.password),
+    token: generateRandomString(30)
+  };
+
+  const newUser = new User(dataUser);
+  await newUser.save();
+
+  res.cookie("token", newUser.token);
+
+  res.json({
+    code: "success",
+    message: "Đăng ký thành công!",
+    token: newUser.token
+  })
+}
+
+export const login = async (req: Request, res: Response) => {
+  const email: string = req.body.email;
+  const password: string = req.body.password;
+
+  const existUser = await User.findOne({
+    email: email,
+    deleted: false
+  });
+
+  if(!existUser) {
+    res.json({
+      code: "error",
+      message: "Email không tồn tại trong hệ thống!"
+    });
+    return;
+  }
+
+  if(md5(password) != existUser.password) {
+    res.json({
+      code: "error",
+      message: "Sai mật khẩu!"
+    });
+    return;
+  }
+
+  // if(existUser.status != "active") {
+  //   res.json({
+  //     code: "error",
+  //     message: "Tài khoản đang bị khóa!"
+  //   });
+  //   return;
+  // }
+
+  res.cookie("token", existUser.token);
+
+  res.json({
+    code: "success",
+    message: "Đăng nhập thành công!",
+    token: existUser.token
+  })
+}
+
+export const profile = async (req: Request, res: Response) => {
+  res.json({
+    code: "success",
+    message: "Thành công!",
+    data: req["user"]
+  });
+}
